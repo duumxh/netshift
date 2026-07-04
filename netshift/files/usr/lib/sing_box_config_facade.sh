@@ -51,7 +51,7 @@ sing_box_cf_add_mixed_inbound_and_route_rule() {
     local outbound="$5"
 
     config=$(sing_box_cm_add_mixed_inbound "$config" "$tag" "$listen_address" "$listen_port")
-    config=$(sing_box_cm_add_route_rule "$config" "" "$tag" "$outbound")
+    config=$(sing_box_cm_add_route_rule "$config" "" "[\"$tag\"]" "$outbound")
 
     echo "$config"
 }

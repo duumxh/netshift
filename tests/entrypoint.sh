@@ -2158,10 +2158,10 @@ echo "$out2" | jq -e '.outbounds[0].security == "aes-128-gcm"' >/dev/null 2>&1 &
 echo "$out2" | jq -e '.outbounds[0].alter_id == 64' >/dev/null 2>&1 && echo 'cm-vmess-aid-number:OK' || echo 'cm-vmess-aid-number:FAIL'
 
 doh_cfg='{"route":{"rules":[],"rule_set":[]}}'
-doh_out=$(sing_box_cm_add_doh_block_route_rule "$doh_cfg" "doh-block" "tproxy-in" \
+doh_out=$(sing_box_cm_add_doh_block_route_rule "$doh_cfg" "doh-block" '["tproxy-in"]' \
     "1.1.1.1/32 8.8.8.8/32" "2606:4700:4700::1111/128 2001:4860:4860::8888/128")
 echo "$doh_out" | jq -e '.route.rule_set[0].rules[0].ip_cidr | (index("1.1.1.1/32") != null) and (index("2606:4700:4700::1111/128") != null)' >/dev/null 2>&1 && echo 'cm-doh-cidrs-v4-v6:OK' || echo 'cm-doh-cidrs-v4-v6:FAIL'
-echo "$doh_out" | jq -e '.route.rules[0].action == "reject" and .route.rules[0].rule_set == "doh-block-ruleset" and .route.rules[0].inbound == "tproxy-in"' >/dev/null 2>&1 && echo 'cm-doh-route-rule:OK' || echo 'cm-doh-route-rule:FAIL'
+echo "$doh_out" | jq -e '.route.rules[0].action == "reject" and .route.rules[0].rule_set == "doh-block-ruleset" and .route.rules[0].inbound == ["tproxy-in"]' >/dev/null 2>&1 && echo 'cm-doh-route-rule:OK' || echo 'cm-doh-route-rule:FAIL'
 
 echo 'DONE'
 CMEOF
@@ -5269,7 +5269,7 @@ SB_DNS_INBOUND_TAG="dns-in"
 SB_DNS_INBOUND_ROUTING_TAG="dns-inbound-routing-rule-tag"
 
 cfg_multi="$cfg_on"
-cfg_multi=$(sing_box_cm_add_route_rule "$cfg_multi" "$SB_DNS_INBOUND_ROUTING_TAG" "$SB_DNS_INBOUND_TAG" "$DETOUR_TAG")
+cfg_multi=$(sing_box_cm_add_route_rule "$cfg_multi" "$SB_DNS_INBOUND_ROUTING_TAG" "[\"$SB_DNS_INBOUND_TAG\"]" "$DETOUR_TAG")
 
 # dns-server in multi: still has the detour (recursion starts here).
 echo "$cfg_multi" | jq -e --arg t "$MAIN" --arg d "$DETOUR_TAG" \
@@ -5294,7 +5294,7 @@ echo "$cfg_multi" | jq -e --arg t "$FAKE" \
 
 # Route rule on .route.rules[] for the dns-in inbound (multi-mode contract).
 echo "$cfg_multi" | jq -e --arg i "$SB_DNS_INBOUND_TAG" --arg o "$DETOUR_TAG" \
-    'any(.route.rules[]?; .inbound == $i and .outbound == $o)' >/dev/null 2>&1 \
+    'any(.route.rules[]?; (.inbound | type) == "array" and (.inbound | index($i)) and .outbound == $o)' >/dev/null 2>&1 \
     && echo 'dns-multi-inbound-route-rule:OK' || echo 'dns-multi-inbound-route-rule:FAIL'
 
 # ── Paranoid-mode (task-047): dns_outbound_mode=paranoid. ────────────────────
@@ -5306,9 +5306,9 @@ echo "$cfg_multi" | jq -e --arg i "$SB_DNS_INBOUND_TAG" --arg o "$DETOUR_TAG" \
 # level: it does not allow rule-set overrides). We re-assert the structural
 # invariants under the paranoid label so a future code split won't drop them.
 cfg_paranoid="$cfg_on"
-cfg_paranoid=$(sing_box_cm_add_route_rule "$cfg_paranoid" "$SB_DNS_INBOUND_ROUTING_TAG" "$SB_DNS_INBOUND_TAG" "$DETOUR_TAG")
+cfg_paranoid=$(sing_box_cm_add_route_rule "$cfg_paranoid" "$SB_DNS_INBOUND_ROUTING_TAG" "[\"$SB_DNS_INBOUND_TAG\"]" "$DETOUR_TAG")
 echo "$cfg_paranoid" | jq -e --arg i "$SB_DNS_INBOUND_TAG" --arg o "$DETOUR_TAG" \
-    'any(.route.rules[]?; .inbound == $i and .outbound == $o)' >/dev/null 2>&1 \
+    'any(.route.rules[]?; (.inbound | type) == "array" and (.inbound | index($i)) and .outbound == $o)' >/dev/null 2>&1 \
     && echo 'dns-paranoid-inbound-route-rule:OK' || echo 'dns-paranoid-inbound-route-rule:FAIL'
 
 # ── sing-box check on multi + paranoid variants. ─────────────────────────────
@@ -5731,9 +5731,9 @@ test_global_proxy() {
         }
     }')
 
-    cfg=$(sing_box_cm_add_route_rule "$cfg" "$SB_EXCLUSION_RULE_TAG" "$SB_TPROXY_INBOUND_TAG" "$SB_DIRECT_OUTBOUND_TAG")
+    cfg=$(sing_box_cm_add_route_rule "$cfg" "$SB_EXCLUSION_RULE_TAG" "[\"$SB_TPROXY_INBOUND_TAG\"]" "$SB_DIRECT_OUTBOUND_TAG")
     cfg=$(sing_box_cm_patch_route_rule "$cfg" "$SB_EXCLUSION_RULE_TAG" "rule_set" "$ruleset_tag")
-    cfg=$(sing_box_cm_add_route_rule "$cfg" "$ipv6_excluded_rule_tag" "$SB_TPROXY_INBOUND_TAG" "$SB_DIRECT_OUTBOUND_TAG")
+    cfg=$(sing_box_cm_add_route_rule "$cfg" "$ipv6_excluded_rule_tag" "[\"$SB_TPROXY_INBOUND_TAG\"]" "$SB_DIRECT_OUTBOUND_TAG")
     cfg=$(sing_box_cm_patch_route_rule "$cfg" "$ipv6_excluded_rule_tag" "source_ip_cidr" "fd00:ec3a::123/128")
 
     if echo "$cfg" | jq -e --arg global "$global_out" '.route.final == $global' > /dev/null 2>&1; then

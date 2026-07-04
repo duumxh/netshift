@@ -1272,12 +1272,12 @@ sing_box_cm_configure_route() {
 # Arguments:
 #   config: string (JSON), sing-box configuration to modify
 #   tag: string, identifier for the route rule
-#   inbound: string, inbound tag to match
+#   inbound: string (JSON array), inbound tag(s) to match, e.g. '["tproxy-in","tproxy-in-v6"]'
 #   outbound: string, outbound tag to route matched traffic to
 # Outputs:
 #   Writes updated JSON configuration to stdout
 # Example:
-#   CONFIG=$(sing_box_cm_add_route_rule "$CONFIG" "main-route-rule" "tproxy-in" "main")
+#   CONFIG=$(sing_box_cm_add_route_rule "$CONFIG" "main-route-rule" '["tproxy-in","tproxy-in-v6"]' "main")
 #######################################
 sing_box_cm_add_route_rule() {
     local config="$1"
@@ -1288,7 +1288,7 @@ sing_box_cm_add_route_rule() {
     echo "$config" | jq \
         --arg service_tag "$SERVICE_TAG" \
         --arg tag "$tag" \
-        --arg inbound "$inbound" \
+        --argjson inbound "$inbound" \
         --arg outbound "$outbound" \
         '.route.rules += [{
             action: "route",
@@ -1377,12 +1377,12 @@ sing_box_cm_patch_route_rule() {
 # Add a reject rule to the route section of a sing-box JSON configuration.
 # Arguments:
 #   config: string (JSON), sing-box configuration to modify
-#   key: string, the key to set for the reject rule
-#   value: string (JSON), value to assign to the key
+#   tag: string, identifier for the route rule
+#   inbound: string (JSON array), inbound tag(s) to match, e.g. '["tproxy-in","tproxy-in-v6"]'
 # Outputs:
 #   Writes updated JSON configuration to stdout
 # Example:
-#   CONFIG=$(sing_box_cm_add_reject_route_rule "$CONFIG" "reject-rule-tag")
+#   CONFIG=$(sing_box_cm_add_reject_route_rule "$CONFIG" "reject-rule-tag" '["tproxy-in"]')
 #######################################
 sing_box_cm_add_reject_route_rule() {
     local config="$1"
@@ -1392,7 +1392,7 @@ sing_box_cm_add_reject_route_rule() {
     echo "$config" | jq \
         --arg service_tag "$SERVICE_TAG" \
         --arg tag "$tag" \
-        --arg inbound "$inbound" \
+        --argjson inbound "$inbound" \
         '.route.rules += [{
             action: "reject",
             inbound: $inbound,
@@ -1406,7 +1406,7 @@ sing_box_cm_add_reject_route_rule() {
 # Arguments:
 #   config: string (JSON), sing-box configuration to modify
 #   tag: string, identifier for the route rule and ruleset
-#   inbound: string, inbound tag to match
+#   inbound: string (JSON array), inbound tag(s) to match, e.g. '["tproxy-in","tproxy-in-v6"]'
 #   doh_ipv4_cidrs: string, space-separated IPv4 CIDRs to block
 #   doh_ipv6_cidrs: string, space-separated IPv6 CIDRs to block
 # Outputs:
@@ -1435,7 +1435,7 @@ sing_box_cm_add_doh_block_route_rule() {
     echo "$config" | jq \
         --arg service_tag "$SERVICE_TAG" \
         --arg tag "$tag" \
-        --arg inbound "$inbound" \
+        --argjson inbound "$inbound" \
         --arg ruleset_tag "$ruleset_tag" \
         '.route.rules += [{
             action: "reject",
